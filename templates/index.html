@@ -32,6 +32,7 @@
         <nav class="header-nav">
             <button class="nav-btn active" data-view="dashboard" onclick="switchView('dashboard')">Dashboard</button>
             <button class="nav-btn" data-view="ticker" onclick="if(state.currentSymbol) switchView('ticker')">Ticker</button>
+            <button class="nav-btn" data-view="research" onclick="if(state.currentSymbol) switchView('research')">Research</button>
         </nav>
     </header>
 
@@ -126,6 +127,57 @@
                 <h3 class="section-title">Related News</h3>
             </div>
             <div class="news-section" id="ticker-news"></div>
+        </div>
+
+        <!-- Research View (inspired by BettaFish & MiroFish) -->
+        <div id="view-research" class="view">
+            <button class="back-btn" onclick="goToDashboard()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                Back to Dashboard
+            </button>
+
+            <div class="section-header">
+                <h3 class="section-title">Deep Research</h3>
+                <span class="section-badge">AI-Powered</span>
+            </div>
+
+            <!-- Research Report -->
+            <div id="research-report" class="quote-detail"></div>
+
+            <!-- Technical Signals -->
+            <div class="section-header" style="margin-top:1.5rem">
+                <h3 class="section-title">Technical Analysis Signals</h3>
+            </div>
+            <div id="research-signals" class="financials-section"></div>
+
+            <!-- RSI Chart -->
+            <div class="chart-section" style="margin-top:1.5rem">
+                <div class="chart-header">
+                    <h2>RSI (14)</h2>
+                </div>
+                <div class="chart-canvas-wrapper" style="height:250px">
+                    <canvas id="rsi-chart-canvas"></canvas>
+                </div>
+            </div>
+
+            <!-- MACD Chart -->
+            <div class="chart-section">
+                <div class="chart-header">
+                    <h2>MACD</h2>
+                </div>
+                <div class="chart-canvas-wrapper" style="height:250px">
+                    <canvas id="macd-chart-canvas"></canvas>
+                </div>
+            </div>
+
+            <!-- Sentiment Analysis -->
+            <div class="section-header" style="margin-top:1.5rem">
+                <h3 class="section-title">Sentiment Analysis</h3>
+            </div>
+            <div id="research-sentiment" class="financials-section"></div>
         </div>
     </main>
 

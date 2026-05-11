@@ -10,6 +10,8 @@ const state = {
     currentView: 'dashboard',
     currentSymbol: null,
     chart: null,
+    rsiChart: null,
+    macdChart: null,
     chartPeriod: '1mo',
     chartInterval: '1d',
 };
@@ -61,6 +63,10 @@ function switchView(view) {
     if (navBtn) navBtn.classList.add('active');
 
     state.currentView = view;
+
+    if (view === 'research' && state.currentSymbol) {
+        loadResearch(state.currentSymbol);
+    }
 }
 
 // Dashboard
@@ -468,6 +474,340 @@ function initSearch() {
 
 function goToDashboard() {
     switchView('dashboard');
+}
+
+// --- Research View (inspired by BettaFish & MiroFish) ---
+
+async function loadResearch(symbol) {
+    state.currentSymbol = symbol;
+    loadResearchReport(symbol);
+    loadResearchSignals(symbol);
+    loadResearchSentiment(symbol);
+}
+
+async function loadResearchReport(symbol) {
+    const container = document.getElementById('research-report');
+    showLoading(container);
+    try {
+        const r = await API.get(`/api/research/report/${symbol}`);
+        const change = r.price.change;
+        const changePct = r.price.change_pct;
+
+        let perfHTML = '';
+        if (r.performance) {
+            const periods = [['1w','1W'],['1m','1M'],['3m','3M'],['6m','6M'],['1y','1Y']];
+            perfHTML = periods.map(([k,l]) => {
+                const v = r.performance[k];
+                if (v == null) return '';
+                return `<div class="metric-item"><span class="metric-label">${l} Return</span><span class="metric-value ${changeClass(v)}">${v > 0 ? '+' : ''}${fmt(v)}%</span></div>`;
+            }).join('');
+        }
+
+        let valHTML = '';
+        if (r.valuation) {
+            const metrics = [
+                ['P/E', r.valuation.pe_ratio],
+                ['Fwd P/E', r.valuation.forward_pe],
+                ['PEG', r.valuation.peg_ratio],
+                ['P/B', r.valuation.price_to_book],
+                ['P/S', r.valuation.price_to_sales],
+                ['EV/EBITDA', r.valuation.ev_to_ebitda],
+            ];
+            valHTML = metrics.map(([l,v]) =>
+                `<div class="metric-item"><span class="metric-label">${l}</span><span class="metric-value">${v != null ? fmt(v) : 'N/A'}</span></div>`
+            ).join('');
+        }
+
+        let profHTML = '';
+        if (r.profitability) {
+            const metrics = [
+                ['Profit Margin', r.profitability.profit_margin],
+                ['Operating Margin', r.profitability.operating_margin],
+                ['Gross Margin', r.profitability.gross_margin],
+                ['ROE', r.profitability.return_on_equity],
+                ['ROA', r.profitability.return_on_assets],
+            ];
+            profHTML = metrics.map(([l,v]) =>
+                `<div class="metric-item"><span class="metric-label">${l}</span><span class="metric-value">${v != null ? fmtPct(v) : 'N/A'}</span></div>`
+            ).join('');
+        }
+
+        let growthHTML = '';
+        if (r.growth) {
+            const metrics = [
+                ['Revenue Growth', r.growth.revenue_growth],
+                ['Earnings Growth', r.growth.earnings_growth],
+                ['Quarterly Growth', r.growth.earnings_quarterly_growth],
+            ];
+            growthHTML = metrics.map(([l,v]) =>
+                `<div class="metric-item"><span class="metric-label">${l}</span><span class="metric-value">${v != null ? fmtPct(v) : 'N/A'}</span></div>`
+            ).join('');
+        }
+
+        let analystHTML = '';
+        if (r.analyst && r.analyst.target_mean) {
+            const upside = ((r.analyst.target_mean - r.price.current) / r.price.current * 100);
+            analystHTML = `
+                <div class="metric-item"><span class="metric-label">Analyst Target</span><span class="metric-value">$${fmt(r.analyst.target_mean)}</span></div>
+                <div class="metric-item"><span class="metric-label">Target Range</span><span class="metric-value">$${fmt(r.analyst.target_low)} - $${fmt(r.analyst.target_high)}</span></div>
+                <div class="metric-item"><span class="metric-label">Upside</span><span class="metric-value ${changeClass(upside)}">${upside > 0 ? '+' : ''}${fmt(upside)}%</span></div>
+                <div class="metric-item"><span class="metric-label">Recommendation</span><span class="metric-value" style="text-transform:uppercase">${r.analyst.recommendation || 'N/A'}</span></div>
+                <div class="metric-item"><span class="metric-label"># Analysts</span><span class="metric-value">${r.analyst.num_analysts || 'N/A'}</span></div>
+            `;
+        }
+
+        let riskHTML = '';
+        if (r.risk_factors && r.risk_factors.length) {
+            riskHTML = `<div style="margin-top:1.5rem"><h4 style="color:var(--red);margin-bottom:0.5rem">Risk Factors</h4>
+                <ul style="list-style:none;padding:0">${r.risk_factors.map(rf => `<li style="padding:0.4rem 0.75rem;background:rgba(239,68,68,0.1);border-radius:6px;margin-bottom:0.5rem;font-size:0.85rem;color:var(--text-secondary)">${rf}</li>`).join('')}</ul></div>`;
+        }
+
+        container.innerHTML = `
+            <div class="quote-header">
+                <div class="quote-title">
+                    <h2>${r.name} <span class="ticker-badge">${r.symbol}</span></h2>
+                    <div class="meta">${r.sector} &bull; ${r.industry}</div>
+                    <div class="meta" style="margin-top:0.25rem">Report generated: ${new Date(r.generated_at).toLocaleString()}</div>
+                </div>
+                <div class="quote-price-block">
+                    <div class="price">$${fmt(r.price.current)}</div>
+                    <div class="change-line ${changeClass(change)}">${changeArrow(change)} ${fmt(change)} (${fmt(changePct)}%)</div>
+                </div>
+            </div>
+
+            ${r.description ? `<div class="description-box">${r.description}</div>` : ''}
+
+            <h4 style="margin:1rem 0 0.5rem;color:var(--text-primary)">Performance</h4>
+            <div class="metrics-grid">${perfHTML}
+                <div class="metric-item"><span class="metric-label">Volatility (Ann.)</span><span class="metric-value">${r.volatility != null ? fmt(r.volatility) + '%' : 'N/A'}</span></div>
+                <div class="metric-item"><span class="metric-label">RSI (14)</span><span class="metric-value">${r.rsi != null ? fmt(r.rsi) : 'N/A'}</span></div>
+                <div class="metric-item"><span class="metric-label">Market Cap</span><span class="metric-value">${fmtLarge(r.market_cap)}</span></div>
+            </div>
+
+            <h4 style="margin:1.5rem 0 0.5rem;color:var(--text-primary)">Valuation</h4>
+            <div class="metrics-grid">${valHTML}</div>
+
+            <h4 style="margin:1.5rem 0 0.5rem;color:var(--text-primary)">Profitability</h4>
+            <div class="metrics-grid">${profHTML}</div>
+
+            <h4 style="margin:1.5rem 0 0.5rem;color:var(--text-primary)">Growth</h4>
+            <div class="metrics-grid">${growthHTML}</div>
+
+            <h4 style="margin:1.5rem 0 0.5rem;color:var(--text-primary)">Analyst Consensus</h4>
+            <div class="metrics-grid">${analystHTML}</div>
+
+            ${riskHTML}
+        `;
+    } catch (e) {
+        showEmpty(container, 'Failed to generate report');
+    }
+}
+
+async function loadResearchSignals(symbol) {
+    const container = document.getElementById('research-signals');
+    showLoading(container);
+    try {
+        const data = await API.get(`/api/research/signals/${symbol}`);
+
+        const overallColor = data.overall === 'BULLISH' ? 'var(--green)' :
+            data.overall === 'BEARISH' ? 'var(--red)' : 'var(--text-secondary)';
+
+        let signalsHTML = data.signals.map(s => {
+            const color = s.signal === 'BUY' ? 'var(--green)' :
+                s.signal === 'SELL' ? 'var(--red)' : 'var(--accent)';
+            return `<tr>
+                <td class="symbol-cell">${s.indicator}</td>
+                <td style="color:${color};font-weight:700">${s.signal}</td>
+                <td>${s.strength}</td>
+                <td style="color:var(--text-secondary)">${s.detail}</td>
+            </tr>`;
+        }).join('');
+
+        let indicatorsHTML = '';
+        const ind = data.indicators;
+        const indMetrics = [
+            ['RSI (14)', ind.rsi],
+            ['MACD', ind.macd != null ? ind.macd.toFixed(4) : null],
+            ['SMA 20', ind.sma_20],
+            ['SMA 50', ind.sma_50],
+            ['EMA 12', ind.ema_12],
+            ['EMA 26', ind.ema_26],
+            ['BB Upper', ind.bb_upper],
+            ['BB Lower', ind.bb_lower],
+            ['Vol Ratio', ind.volume_ratio != null ? ind.volume_ratio + 'x' : null],
+        ];
+        indicatorsHTML = indMetrics.map(([l,v]) =>
+            `<div class="metric-item"><span class="metric-label">${l}</span><span class="metric-value">${v != null ? v : 'N/A'}</span></div>`
+        ).join('');
+
+        container.innerHTML = `
+            <div style="text-align:center;padding:1rem;margin-bottom:1rem;background:var(--bg-secondary);border-radius:8px">
+                <div style="font-size:0.8rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em">Overall Signal</div>
+                <div style="font-size:2rem;font-weight:700;color:${overallColor}">${data.overall}</div>
+                <div style="font-size:0.85rem;color:var(--text-secondary)">Based on ${data.signals.length} technical indicators</div>
+            </div>
+            <div class="metrics-grid" style="margin-bottom:1rem">${indicatorsHTML}</div>
+            <table class="movers-table">
+                <thead><tr><th>Indicator</th><th>Signal</th><th>Strength</th><th>Detail</th></tr></thead>
+                <tbody>${signalsHTML}</tbody>
+            </table>
+        `;
+
+        // Render RSI chart
+        renderRSIChart(data.rsi_history);
+        renderMACDChart(data.macd_history);
+    } catch (e) {
+        showEmpty(container, 'Failed to load signals');
+    }
+}
+
+function renderRSIChart(rsiData) {
+    const ctx = document.getElementById('rsi-chart-canvas');
+    if (state.rsiChart) state.rsiChart.destroy();
+    if (!rsiData || !rsiData.length) return;
+
+    state.rsiChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: rsiData.map(d => d.date),
+            datasets: [{
+                label: 'RSI',
+                data: rsiData.map(d => d.value),
+                borderColor: '#6366f1',
+                backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                borderWidth: 2,
+                fill: true,
+                tension: 0.2,
+                pointRadius: 0,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { color: 'rgba(45,48,72,0.5)' }, ticks: { color: '#6b7280', maxTicksLimit: 10, maxRotation: 0 } },
+                y: {
+                    min: 0, max: 100,
+                    grid: { color: 'rgba(45,48,72,0.5)' },
+                    ticks: { color: '#6b7280' },
+                }
+            },
+            annotation: {
+                annotations: {
+                    overbought: { type: 'line', yMin: 70, yMax: 70, borderColor: 'rgba(239,68,68,0.5)', borderDash: [5,5] },
+                    oversold: { type: 'line', yMin: 30, yMax: 30, borderColor: 'rgba(34,197,94,0.5)', borderDash: [5,5] },
+                }
+            }
+        }
+    });
+}
+
+function renderMACDChart(macdData) {
+    const ctx = document.getElementById('macd-chart-canvas');
+    if (state.macdChart) state.macdChart.destroy();
+    if (!macdData || !macdData.length) return;
+
+    state.macdChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: macdData.map(d => d.date),
+            datasets: [{
+                label: 'MACD',
+                data: macdData.map(d => d.macd),
+                borderColor: '#6366f1',
+                borderWidth: 2,
+                pointRadius: 0,
+                tension: 0.2,
+            }, {
+                label: 'Signal',
+                data: macdData.map(d => d.signal),
+                borderColor: '#f97316',
+                borderWidth: 2,
+                pointRadius: 0,
+                tension: 0.2,
+            }, {
+                label: 'Histogram',
+                data: macdData.map(d => d.histogram),
+                type: 'bar',
+                backgroundColor: macdData.map(d => d.histogram >= 0 ? 'rgba(34,197,94,0.4)' : 'rgba(239,68,68,0.4)'),
+                borderColor: macdData.map(d => d.histogram >= 0 ? 'rgba(34,197,94,0.6)' : 'rgba(239,68,68,0.6)'),
+                borderWidth: 1,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: '#9ca3af', font: { size: 11 } } } },
+            scales: {
+                x: { grid: { color: 'rgba(45,48,72,0.5)' }, ticks: { color: '#6b7280', maxTicksLimit: 10, maxRotation: 0 } },
+                y: { grid: { color: 'rgba(45,48,72,0.5)' }, ticks: { color: '#6b7280' } }
+            }
+        }
+    });
+}
+
+async function loadResearchSentiment(symbol) {
+    const container = document.getElementById('research-sentiment');
+    showLoading(container);
+    try {
+        const data = await API.get(`/api/research/sentiment/${symbol}`);
+
+        const sentColor = {
+            very_positive: '#22c55e', positive: '#86efac',
+            neutral: '#9ca3af',
+            negative: '#fca5a5', very_negative: '#ef4444'
+        };
+
+        const dist = data.distribution;
+        const total = data.article_count || 1;
+        const barHTML = ['very_positive','positive','neutral','negative','very_negative'].map(level => {
+            const count = dist[level] || 0;
+            const pct = (count / total * 100).toFixed(0);
+            const label = level.replace('_', ' ');
+            return `<div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.5rem">
+                <span style="width:100px;font-size:0.75rem;text-transform:capitalize;color:var(--text-muted)">${label}</span>
+                <div style="flex:1;height:20px;background:var(--bg-primary);border-radius:4px;overflow:hidden">
+                    <div style="width:${pct}%;height:100%;background:${sentColor[level]};border-radius:4px;transition:width 0.3s"></div>
+                </div>
+                <span style="width:40px;font-size:0.8rem;text-align:right;color:var(--text-secondary)">${count}</span>
+            </div>`;
+        }).join('');
+
+        const overallColor = sentColor[data.overall_sentiment.level] || '#9ca3af';
+
+        let articlesHTML = data.articles.map(a => {
+            const sc = sentColor[a.sentiment.level] || '#9ca3af';
+            return `<div style="padding:0.6rem 0;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;gap:0.75rem">
+                <span style="display:inline-block;min-width:80px;padding:0.2rem 0.5rem;border-radius:4px;font-size:0.7rem;font-weight:600;text-align:center;background:${sc}20;color:${sc}">${a.sentiment.label}</span>
+                <div>
+                    <a href="${a.link}" target="_blank" rel="noopener" style="color:var(--text-primary);text-decoration:none;font-size:0.85rem;font-weight:500">${a.title}</a>
+                    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:0.15rem">${a.publisher}</div>
+                </div>
+            </div>`;
+        }).join('');
+
+        container.innerHTML = `
+            <div style="text-align:center;padding:1rem;margin-bottom:1rem;background:var(--bg-secondary);border-radius:8px">
+                <div style="font-size:0.8rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em">Overall Sentiment</div>
+                <div style="font-size:1.5rem;font-weight:700;color:${overallColor}">${data.overall_sentiment.label}</div>
+                <div style="font-size:0.85rem;color:var(--text-secondary)">Based on ${data.article_count} news articles</div>
+            </div>
+            <h4 style="margin:1rem 0 0.5rem;color:var(--text-primary)">Sentiment Distribution</h4>
+            <div style="padding:0.5rem 0">${barHTML}</div>
+            <h4 style="margin:1.5rem 0 0.5rem;color:var(--text-primary)">Articles with Sentiment</h4>
+            <div>${articlesHTML}</div>
+        `;
+    } catch (e) {
+        showEmpty(container, 'Failed to load sentiment analysis');
+    }
+}
+
+// Update viewTicker to also support research view
+function viewResearch(symbol) {
+    state.currentSymbol = symbol;
+    switchView('research');
+    loadResearch(symbol);
 }
 
 // Init
