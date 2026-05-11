@@ -1,0 +1,34 @@
+[project]
+name = "finance-research-tool"
+version = "0.1.0"
+description = "A general market analysis and financial research tool"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "yfinance>=0.2.40",
+    "pandas>=2.2.0",
+    "jinja2>=3.1.0",
+    "httpx>=0.27.0",
+    "python-multipart>=0.0.9",
+    "feedparser>=6.0.0",
+    "ruff>=0.5.0",
+]
+
+[project.scripts]
+finance-tool = "app.main:start"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

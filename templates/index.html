@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finance Research Tool</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="header-logo" onclick="goToDashboard()" style="cursor:pointer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+            <h1>FinResearch</h1>
+        </div>
+
+        <div class="search-container">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="search-input" class="search-input" placeholder="Search ticker (e.g. AAPL, MSFT, TSLA)...">
+            <div id="search-results" class="search-results"></div>
+        </div>
+
+        <nav class="header-nav">
+            <button class="nav-btn active" data-view="dashboard" onclick="switchView('dashboard')">Dashboard</button>
+            <button class="nav-btn" data-view="ticker" onclick="if(state.currentSymbol) switchView('ticker')">Ticker</button>
+        </nav>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+        <!-- Dashboard View -->
+        <div id="view-dashboard" class="view active">
+
+            <!-- Market Indices -->
+            <div class="section-header">
+                <h3 class="section-title">Market Indices</h3>
+                <span class="section-badge">LIVE</span>
+            </div>
+            <div id="indices-grid" class="cards-grid"></div>
+
+            <!-- Top Movers & Sectors -->
+            <div class="two-col">
+                <div>
+                    <div class="section-header">
+                        <h3 class="section-title">Top Gainers</h3>
+                    </div>
+                    <div class="movers-section" id="gainers-table"></div>
+                </div>
+                <div>
+                    <div class="section-header">
+                        <h3 class="section-title">Top Losers</h3>
+                    </div>
+                    <div class="movers-section" id="losers-table"></div>
+                </div>
+            </div>
+
+            <div class="two-col">
+                <div>
+                    <div class="section-header">
+                        <h3 class="section-title">Sector Performance</h3>
+                    </div>
+                    <div class="movers-section" id="sectors-list"></div>
+                </div>
+                <div>
+                    <div class="section-header">
+                        <h3 class="section-title">Market News</h3>
+                    </div>
+                    <div class="news-section" id="news-feed"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ticker Detail View -->
+        <div id="view-ticker" class="view">
+            <button class="back-btn" onclick="goToDashboard()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                Back to Dashboard
+            </button>
+
+            <!-- Quote -->
+            <div class="quote-detail" id="ticker-quote"></div>
+
+            <!-- Chart -->
+            <div class="chart-section">
+                <div class="chart-header">
+                    <div class="chart-ticker-info">
+                        <h2>Price Chart</h2>
+                    </div>
+                    <div class="period-buttons">
+                        <button class="period-btn" data-period="1d" onclick="changePeriod('1d')">1D</button>
+                        <button class="period-btn" data-period="5d" onclick="changePeriod('5d')">5D</button>
+                        <button class="period-btn active" data-period="1mo" onclick="changePeriod('1mo')">1M</button>
+                        <button class="period-btn" data-period="3mo" onclick="changePeriod('3mo')">3M</button>
+                        <button class="period-btn" data-period="6mo" onclick="changePeriod('6mo')">6M</button>
+                        <button class="period-btn" data-period="1y" onclick="changePeriod('1y')">1Y</button>
+                        <button class="period-btn" data-period="5y" onclick="changePeriod('5y')">5Y</button>
+                        <button class="period-btn" data-period="max" onclick="changePeriod('max')">MAX</button>
+                    </div>
+                </div>
+                <div class="chart-canvas-wrapper">
+                    <canvas id="ticker-chart-canvas"></canvas>
+                </div>
+            </div>
+
+            <!-- Financials -->
+            <div class="section-header">
+                <h3 class="section-title">Financial Statements</h3>
+            </div>
+            <div class="financials-section" id="ticker-financials"></div>
+
+            <!-- Ticker News -->
+            <div class="section-header">
+                <h3 class="section-title">Related News</h3>
+            </div>
+            <div class="news-section" id="ticker-news"></div>
+        </div>
+    </main>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
